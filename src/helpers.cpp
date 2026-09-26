@@ -26,9 +26,11 @@ bool fileCopy(ErrorLogger err, int line, fs::path inFileName,
     return false;
   }
 
+  std::error_code ec;
   // TODO: check if options need to be changed
-  if (!fs::copy_file(inFileName, outFileName)) {
-    err(outFileName.string(), "Copy failed", line);
+  if (!fs::copy_file(inFileName, outFileName, ec)) {
+    const auto msg = std::string("Copy failed: ").append(ec.message());
+    err(outFileName.string(), msg, line);
     return false;
   }
   return true;
@@ -79,7 +81,7 @@ bool getHVSCpath(fs::path &outPath, const fs::path &srcPath, const int debug) {
     const auto search = outPath;
     auto lc = to_lower(p.filename().string());
 
-    if (!fs::exists(search)) {
+    if (std::error_code ec; !fs::exists(search, ec)) {
       if (debug > 0) cout << "Not found, pre-iteration " << p << endl;
       outPath.clear();
       return false;
@@ -173,14 +175,16 @@ bool makeHVSCdir(ErrorLogger err, int line, fs::path hvscPath) {
       dest.append(myPathSplitter.getFile());
     }
 
-    bool success = fs::create_directory(dest);
+    std::error_code ec;
+    bool success = fs::create_directory(dest, ec);
     if (!success) {
       err(dest.string(), "Could not create directory.", line);
     }
     return success;
   } else  // path found
   {
-    bool success = fs::is_directory(tmpDest);
+    std::error_code ec;
+    bool success = fs::is_directory(tmpDest, ec);
     if (!success) {
       err(tmpDest.string(), "Trying to create directory on top of file.", line);
     }

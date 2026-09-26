@@ -1,3 +1,4 @@
 hvsc-archives
 wine_prefix
 sums_version_*.json.zst
+__pycache__

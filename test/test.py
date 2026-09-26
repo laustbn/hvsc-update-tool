@@ -18,6 +18,8 @@ from urllib.request import Request, urlopen
 from urllib.parse import urlparse
 from concurrent.futures import ProcessPoolExecutor
 
+import mock_hvsc
+
 
 def _ascii(byte: int) -> str:
     return chr(byte) if 32 <= byte <= 126 else "."
@@ -111,6 +113,8 @@ REF = "all-hashes.json"
 DEFAULT_COVER_EXE = "../build/native-cover/hvsc_update_tool"
 DEFAULT_EXE = "../build/native/hvsc_update_tool"
 DEFAULT_DEBUG_EXE = "../build/native-debug/hvsc_update_tool"
+
+test_dir = "test"
 
 
 class UpdateError(Exception):
@@ -296,12 +300,15 @@ def generate_hashes(versions, hashes):
     return hashes
 
 
-def prepare_for_updates(versions):
-    base = versions[0]
+def clean():
     test_dir = "test"
     if os.path.isdir(test_dir):
         shutil.rmtree(test_dir)
 
+
+def prepare_for_updates(versions):
+    base = versions[0]
+    clean()
     download_all_in_one(MIRROR, base)
     unpack_all_in_one(base, test_dir)
     return generate_hash(test_dir)[0]
@@ -383,24 +390,56 @@ def prepare(versions):
         file.write(hashes_str)
 
 
+def run_update(version, exe, use_wine, use_debugger):
+    with chdir("C64Music/update"):
+        if use_wine:
+            subprocess.run(["wine", exe], check=True)
+        else:
+            args = [exe]
+            if use_debugger:
+                args = ["lldb", "--batch", "-o", "run", "--"] + args
+            subprocess.run(args, check=True)
+    return generate_hash(".")
+
+
 def perform_update(version, exe, use_wine, use_debugger):
     download_update(MIRROR, version)
-    test_dir = "test"
     with chdir(test_dir):
         unpack_update(version)
-        with chdir("C64Music/update"):
-            if use_wine:
-                subprocess.run(["wine", exe], check=True)
-            else:
-                args = [exe]
-                if use_debugger:
-                    args = ["lldb", "--batch", "-o", "run", "--"] + args
-                subprocess.run(args, check=True)
-        return generate_hash(".")
+        return run_update(version, exe, use_wine, use_debugger)
 
 
 def cover_fn(v):
     return f"hvsc-update-tool-update-{v}.profraw"
+
+
+def run_mock(versions, exe, use_wine=False, use_debugger=False, cover=False):
+    results = []
+    with chdir(HVSC_LOC):
+        for name, setup in mock_hvsc.test_cases.items():
+            print(f"Setting up test '{name}'")
+            clean()
+            os.mkdir(test_dir)
+            with chdir(test_dir):
+                v = setup()
+                os.environ["HVSC_NO_PROMPT"] = "1"
+                try:
+                    failed = False
+                    (h, all_sums) = run_update(v, exe, use_wine, use_debugger)
+                except Exception as e:
+                    failed = True
+                    # Collect errors
+                    with open(f"C64Music/update/Errors{v}.hvs", "r") as file:
+                        results.append(file.read())
+                finally:
+                    if not failed:
+                        raise Exception(
+                            f"Mock update passed but shouldn't during '{name}'."
+                        )
+
+    print("\nResults\n")
+    for tc in results:
+        print(tc)
 
 
 def run_test(versions, exe, use_wine=False, use_debugger=False, cover=False):
@@ -551,7 +590,7 @@ def main():
     versions = parse_versions_range(args.versions)
     if args.action == "prepare":
         prepare(versions)
-    elif args.action == "test":
+    elif args.action == "test" or args.action == "mock":
         if args.cover and args.debug:
             print("Cannot specify cover and debug at the same time")
             exit(1)
@@ -571,7 +610,10 @@ def main():
             shutil.rmtree(os.environ["WINEPREFIX"])
             subprocess.run(["wineboot"])
         try:
-            run_test(versions, abs_exe, args.wine, args.debug, args.cover)
+            if args.action == "test":
+                run_test(versions, abs_exe, args.wine, args.debug, args.cover)
+            else:
+                run_mock(versions, abs_exe, args.wine, args.debug, args.cover)
         except UpdateError as e:
             print(e)
             if args.diagnose:

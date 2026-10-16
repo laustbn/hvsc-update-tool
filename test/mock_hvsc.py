@@ -126,4 +126,18 @@ CREDITS
 /update/new/MUSICIANS/H/Hubbard_Rob/Bad.sid
 """,
     ),
+    "delete non-existing": lambda: setup_mock_hvsc(
+        85,
+        f"""#
+DELETE
+/update/new/MUSICIANS/H/Hubbard_Ron
+""",
+    ),
+    "delete non-empty": lambda: setup_mock_hvsc(
+        85,
+        f"""#
+DELETE
+/update/new/MUSICIANS/H
+""",
+    ),
 }

@@ -23,14 +23,12 @@ inline std::string path_for_display(std::filesystem::path p) {
     return p.string();
 }
 
-#ifdef NDEBUG
-#if defined(_MSC_VER)
+#if defined(_MSC_VER) && defined(DEBUG)
 #define DEBUGGER __debugbreak()
-#elif defined(__CLANG__)
+#elif defined(__CLANG__) && defined(DEBUG)
 #define DEBUGGER __builtin_debugtrap()
-#elif defined(__GNUC__)
+#elif defined(__GNUC__) && defined(DEBUG)
 #define DEBUGGER __builtin_trap()
-#endif
 #else
 #define DEBUGGER /* no op */
 #endif

@@ -595,13 +595,13 @@ int main(int, char* argv[]) {
           logError(errorFile, updateFile.GetLine(),
                    "File or directory not found.", line, mode, errorCount);
         } else {
-          if (fs::is_directory(dest)) {
-            if (std::filesystem::remove(dest) == false) {
+          if (std::error_code ec; fs::is_directory(dest, ec)) {
+            if (std::filesystem::remove(dest, ec) == false) {
               logError(errorFile, dest.string(), "Could not delete directory.",
                        line, mode, errorCount);
             }
           } else {
-            if (std::filesystem::remove(dest) == false) {
+            if (std::filesystem::remove(dest, ec) == false) {
               logError(errorFile, dest.string(), "Could not delete file.", line,
                        mode, errorCount);
             }

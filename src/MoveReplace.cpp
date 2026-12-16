@@ -64,14 +64,13 @@ bool move_replace(bool is_move, UpdateReader& updateFile, ErrorLogger err) {
   // Now dest exists, only if it is an existent directory
   // or file. And it is platform-specific as well.
 
-  if (fs::is_directory(source)) {
+  if (std::error_code ec; fs::is_directory(source, ec)) {
     // Destination has to be directory as well.
-    if (dest.empty() || !fs::is_directory(dest)) {
+    if (dest.empty() || !fs::is_directory(dest, ec)) {
       err(dest.string(), "Destination is not a directory.", destLine);
       return false;
     }
 
-    std::error_code ec;
     auto it = fs::directory_iterator{source, ec};
     if (ec) {
       err(source.string(), "(source error) No such path or permission denied.",
@@ -83,7 +82,7 @@ bool move_replace(bool is_move, UpdateReader& updateFile, ErrorLogger err) {
       fs::path sourceFile(source);
       sourceFile /= entry.path().filename();
 
-      if (!fs::is_directory(sourceFile))  // omit directories
+      if (!fs::is_directory(sourceFile, ec))  // omit directories
       {
         // REPLACE tries to delete old version of file.
         // If old file is not there, we don`t report an error because
@@ -99,7 +98,8 @@ bool move_replace(bool is_move, UpdateReader& updateFile, ErrorLogger err) {
           // Determine platform-specific path and delete file if
           // available.
           fs::path removeDest;
-          if (getHVSCpath(removeDest, tmp)) fs::remove(removeDest);
+          // TODO(lbn) we don't check error or return value
+          if (getHVSCpath(removeDest, tmp)) fs::remove(removeDest, ec);
         }
 
         // Create platform-specific destination path name
@@ -108,7 +108,7 @@ bool move_replace(bool is_move, UpdateReader& updateFile, ErrorLogger err) {
         destFile /= (entry.path().filename());
 
         if (fileCopy(err, updateFile.GetLineNum(), sourceFile, destFile)) {
-          if (!fs::remove(sourceFile))
+          if (!fs::remove(sourceFile, ec))
             err(sourceFile.string(), "Could not remove source file.",
                 updateFile.GetLineNum());
         }
@@ -138,7 +138,7 @@ bool move_replace(bool is_move, UpdateReader& updateFile, ErrorLogger err) {
     sourceSplitter.lastFile();
 
     // Create HVSC-style destination path.
-    if (!dest.empty() && fs::is_directory(dest)) {
+    if (!dest.empty() && fs::is_directory(dest, ec)) {
       // Create name of possibly existing dest.file.
       fs::path tmp(updateFile.GetLine());
       // Assumes slash is last char in line.
@@ -185,11 +185,11 @@ bool move_replace(bool is_move, UpdateReader& updateFile, ErrorLogger err) {
     // If old file is not there, we don`t report an error because
     // we want to get rid of it anyway.
     if (!is_move && !oldDestFile.empty()) {
-      fs::remove(oldDestFile);
+      fs::remove(oldDestFile, ec);
     }
 
     if (fileCopy(err, updateFile.GetLineNum(), source, newDestFile)) {
-      if (!fs::remove(source))
+      if (!fs::remove(source, ec))
         err(source.string(), "Could not remove source file.",
             updateFile.GetLineNum());
     }

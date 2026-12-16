@@ -42,6 +42,11 @@ cross-compiling using MSVC and Wine.
 
 ## Changes
 
+Notable changes since 2.8.9:
+
+ + Fix crashes on bad input, mostly due to uncaught exceptions.
+ + Extend test harness to also test some negative cases (e.g. broken input).
+
 Notable changes since 2.8.8:
 
  + Make C++17 a hard requirement (no fall back for pre-std::filesystem C++
@@ -53,6 +58,8 @@ Notable changes since 2.8.8:
    handling).
  + Source code reformatting.
  + Update test harness to run on Windows.
+ + Move version out of CMakeList.txt and into `VERSION`.
+ + Show git commit next to version number in output.
 
 Notable changes since 2.8.7:
 
@@ -97,8 +104,8 @@ traps). This hasn't been tested on Windows and probably doesn't work.
 
 # Developer notes
 
-The version number reported by the tool, is defined in the top-level
-`CMakeLists.txt` file as `BUILD_VERSION`.
+The version number reported by the tool, is defined in the top-level file
+`VERSION`.
 
 CMake generates `compiler-commands.json` for use with C++ language servers. You
 need to symlink it to the root of the project after running CMake:
